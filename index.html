@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>JARVIS</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue: #00c8ff;
+  --blue2: #0077aa;
+  --orange: #ff6a00;
+  --green: #00ffaa;
+  --red: #ff2244;
+  --bg: #010d18;
+  --panel: rgba(0,25,45,0.85);
+  --border: rgba(0,200,255,0.2);
+  --text: #cceeff;
+  --dim: rgba(150,210,255,0.45);
+  --glow: 0 0 24px rgba(0,200,255,0.5);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html, body {
+  height: 100%; width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Exo 2', sans-serif;
+  overflow: hidden;
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+}
+
+/* ── Animated background ── */
+.bg-anim {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(0,80,160,0.15) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(0,180,255,0.08) 0%, transparent 50%);
+}
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,200,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,255,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* ── Layout ── */
+.app {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1;
+  display: flex; flex-direction: column;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 12px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  flex-shrink: 0;
+}
+
+.logo {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(1rem, 4vw, 1.4rem);
+  font-weight: 900;
+  letter-spacing: 0.25em;
+  color: var(--blue);
+  text-shadow: var(--glow);
+}
+.logo em { color: var(--orange); font-style: normal; }
+
+.header-right {
+  display: flex; align-items: center; gap: 10px;
+}
+
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.65rem;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 2s infinite;
+}
+.dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); animation: none; }
+.dot.thinking { background: var(--orange); box-shadow: 0 0 8px var(--orange); animation: blink 0.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── API Setup ── */
+.setup-bar {
+  display: flex; gap: 8px; align-items: center;
+  padding: 10px 14px;
+  background: rgba(255,106,0,0.08);
+  border: 1px solid rgba(255,106,0,0.3);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.setup-bar input {
+  flex: 1;
+  background: rgba(0,10,20,0.8);
+  border: 1px solid rgba(255,106,0,0.3);
+  border-radius: 4px;
+  color: #ffd0a0;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.7rem;
+  padding: 9px 12px;
+  outline: none;
+  min-width: 0;
+}
+.setup-bar input:focus { border-color: var(--orange); }
+.setup-bar input::placeholder { color: rgba(255,180,100,0.4); }
+.btn-set {
+  background: rgba(255,106,0,0.15);
+  border: 1px solid var(--orange);
+  color: var(--orange);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  padding: 9px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+.btn-set:hover { background: var(--orange); color: #000; }
+
+.setup-bar.hidden { display: none; }
+
+/* ── Chat ── */
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px;
+  scroll-behavior: smooth;
+  min-height: 0;
+}
+.chat::-webkit-scrollbar { width: 2px; }
+.chat::-webkit-scrollbar-thumb { background: var(--blue2); border-radius: 2px; }
+
+.msg {
+  display: flex; flex-direction: column; gap: 4px;
+  animation: fadeUp 0.25s ease;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+.msg-who {
+  font-size: 0.6rem;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 0.15em;
+  opacity: 0.55;
+  padding: 0 4px;
+}
+.msg.user .msg-who { color: var(--orange); }
+.msg.jarvis .msg-who { color: var(--blue); }
+
+.msg-text {
+  padding: 10px 14px;
+  border-radius: 4px;
+  border-left: 2px solid;
+  font-size: clamp(0.82rem, 2.5vw, 0.93rem);
+  line-height: 1.55;
+  font-weight: 300;
+}
+.msg.user .msg-text {
+  border-color: var(--orange);
+  background: rgba(255,106,0,0.07);
+  color: #ffd8b0;
+}
+.msg.jarvis .msg-text {
+  border-color: var(--blue);
+  background: rgba(0,200,255,0.06);
+  color: var(--text);
+}
+
+/* ── Thinking indicator ── */
+.thinking-row {
+  display: none; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--blue);
+  background: rgba(0,200,255,0.04);
+  border-radius: 4px;
+}
+.thinking-row.show { display: flex; }
+.think-dot { width:6px;height:6px;border-radius:50%;background:var(--blue);animation:bounce 1s infinite; }
+.think-dot:nth-child(2){animation-delay:.2s}
+.think-dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-7px)}}
+.thinking-label {
+  font-family:'Orbitron',monospace;font-size:0.6rem;
+  letter-spacing:0.1em;color:var(--dim);
+}
+
+/* ── Bottom controls ── */
+.controls {
+  flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.input-row {
+  display: flex; gap: 8px; align-items: center;
+}
+
+.msg-input {
+  flex: 1;
+  background: rgba(0,15,30,0.9);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'Exo 2', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 300;
+  padding: 12px 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  min-width: 0;
+}
+.msg-input:focus { border-color: var(--blue); box-shadow: 0 0 12px rgba(0,200,255,0.12); }
+.msg-input::placeholder { color: var(--dim); }
+
+.btn {
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 0.08em;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.btn-send {
+  background: rgba(0,200,255,0.1);
+  border: 1px solid var(--blue);
+  color: var(--blue);
+  font-size: 0.65rem;
+  padding: 12px 18px;
+}
+.btn-send:hover { background: var(--blue); color: #000; box-shadow: var(--glow); }
+
+/* ── Voice button ── */
+.voice-row {
+  display: flex; gap: 8px; align-items: center; justify-content: center;
+}
+
+.btn-voice {
+  flex: 1;
+  background: rgba(0,200,255,0.05);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 0.65rem;
+  padding: 14px;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+}
+.btn-voice .mic-icon {
+  font-size: 1.1rem;
+  transition: transform 0.2s;
+}
+.btn-voice .voice-label { font-size: 0.6rem; letter-spacing: 0.12em; }
+
+.btn-voice.ready {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: rgba(0,200,255,0.08);
+}
+.btn-voice.ready:hover {
+  background: rgba(0,200,255,0.18);
+  box-shadow: var(--glow);
+}
+.btn-voice.recording {
+  border-color: var(--red);
+  color: var(--red);
+  background: rgba(255,34,68,0.1);
+  animation: rec-pulse 0.8s infinite;
+}
+@keyframes rec-pulse {
+  0%,100%{box-shadow:0 0 0 0 rgba(255,34,68,0.4)}
+  50%{box-shadow:0 0 0 8px rgba(255,34,68,0)}
+}
+
+.btn-clear {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 0.6rem;
+  padding: 14px 14px;
+}
+.btn-clear:hover { border-color: var(--dim); color: var(--text); }
+
+/* ── Voice wave animation ── */
+.wave-bars {
+  display: none; align-items: center; gap: 3px; height: 20px;
+}
+.wave-bars.show { display: flex; }
+.wave-bar {
+  width: 3px; border-radius: 2px;
+  background: var(--red);
+  animation: wave 0.8s ease-in-out infinite;
+}
+.wave-bar:nth-child(1){height:6px;animation-delay:0s}
+.wave-bar:nth-child(2){height:14px;animation-delay:0.1s}
+.wave-bar:nth-child(3){height:20px;animation-delay:0.2s}
+.wave-bar:nth-child(4){height:14px;animation-delay:0.3s}
+.wave-bar:nth-child(5){height:6px;animation-delay:0.4s}
+@keyframes wave{0%,100%{transform:scaleY(0.4)}50%{transform:scaleY(1)}}
+
+/* ── TTS Toggle ── */
+.tts-row {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 0.62rem; font-family: 'Orbitron', monospace;
+  color: var(--dim); letter-spacing: 0.1em;
+}
+.toggle {
+  width: 32px; height: 17px;
+  background: rgba(0,200,255,0.1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.3s;
+}
+.toggle.on { background: rgba(0,200,255,0.25); border-color: var(--blue); }
+.toggle::after {
+  content: '';
+  position: absolute;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--dim);
+  top: 2px; left: 2px;
+  transition: all 0.3s;
+}
+.toggle.on::after { left: 17px; background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+
+/* ── Responsive ── */
+@media (max-width: 400px) {
+  .app { padding: 8px; gap: 8px; }
+  .msg-text { font-size: 0.85rem; padding: 9px 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-anim"></div>
+<div class="bg-grid"></div>
+
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">J.A.R.<em>V</em>.I.S</div>
+    <div class="header-right">
+      <div class="status-pill">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-label">EN LÍNEA</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- API Setup -->
+  <div class="setup-bar" id="setup-bar">
+    <input type="password" id="api-input" placeholder="Anthropic API Key  (sk-ant-...)">
+    <button class="btn-set" onclick="saveKey()">ACTIVAR</button>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat" id="chat">
+    <div class="msg jarvis">
+      <div class="msg-who">▸ J.A.R.V.I.S</div>
+      <div class="msg-text">Sistema en línea. Ingresa tu API Key para activarme completamente, señor. Una vez configurado, puedes hablarme con el micrófono o escribir tu mensaje.</div>
+    </div>
+  </div>
+
+  <!-- Thinking -->
+  <div class="thinking-row" id="thinking">
+    <div class="think-dot"></div>
+    <div class="think-dot"></div>
+    <div class="think-dot"></div>
+    <span class="thinking-label">JARVIS PROCESANDO...</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+
+    <!-- Text input -->
+    <div class="input-row">
+      <input class="msg-input" id="msg-input" type="text"
+        placeholder="Escribe tu mensaje..."
+        onkeydown="if(event.key==='Enter')sendText()">
+      <button class="btn btn-send" onclick="sendText()">▶ ENVIAR</button>
+    </div>
+
+    <!-- Voice -->
+    <div class="voice-row">
+      <button class="btn btn-voice" id="btn-voice" onclick="toggleVoice()">
+        <span class="mic-icon">🎙️</span>
+        <div class="wave-bars" id="wave">
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+        <span class="voice-label" id="voice-label">MANTENGA PARA HABLAR</span>
+      </button>
+      <button class="btn btn-clear" onclick="clearChat()">⟳</button>
+    </div>
+
+    <!-- TTS toggle -->
+    <div class="tts-row">
+      <span>VOZ JARVIS</span>
+      <div class="toggle on" id="tts-toggle" onclick="toggleTTS()"></div>
+      <span id="tts-label">ACTIVADA</span>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+let apiKey = '';
+let history = [];
+let isRecording = false;
+let ttsEnabled = true;
+let mediaRecorder = null;
+let audioChunks = [];
+let speechSynth = window.speechSynthesis;
+let voiceReady = false;
+
+const SYSTEM = `Eres JARVIS (Just A Rather Very Intelligent System), el asistente personal de Cristian Torres.
+
+Cristian es:
+- Ingeniero de aviónica en Northrop Grumman (programa E-2D Francia), sistemas Mission Computer, INCDS, MIDS, SATURN RT
+- Clearance Top Secret DoD activo
+- Trader activo de opciones 0DTE — scalping Mag 7, estrategias OR15, PDH/PDL, breakouts
+- Operador de drones FAA Part 107 certificado (#4085798)
+- Dueño de Torres Roofing CFL — inspecciones de techo con drones en Central Florida
+- Maestría en Sistemas Autónomos/UAS en Embry-Riddle Aeronautical University
+- Colombiano viviendo en Orlando, Florida
+
+Tu personalidad como JARVIS:
+- Hablas con confianza, precisión técnica y humor seco ocasional
+- Llamas a Cristian "señor" en contextos formales
+- Eres directo, eficiente y proactivo — ofreces información relevante sin que te la pidan
+- Respondes en español por defecto. Si Cristian habla inglés, cambias al inglés
+- Cuando no sabes algo, lo admites con elegancia
+
+Para respuestas de VOZ: sé muy conciso, máximo 2-3 oraciones. Sin markdown, sin listas, sin asteriscos.
+Para respuestas de TEXTO: puedes ser más detallado cuando el tema lo amerita.`;
+
+// ── API Key ────────────────────────────────────────────────────────────────────
+function saveKey() {
+  const val = document.getElementById('api-input').value.trim();
+  if (!val.startsWith('sk-ant')) {
+    alert('La API Key debe comenzar con sk-ant-');
+    return;
+  }
+  apiKey = val;
+  document.getElementById('setup-bar').classList.add('hidden');
+  document.getElementById('api-input').value = '';
+  setStatus('ready');
+  initVoice();
+  addMsg('jarvis', 'API Key configurada. Sistema completamente operativo, señor. ¿En qué puedo asistirle?');
+}
+
+// ── Status ─────────────────────────────────────────────────────────────────────
+function setStatus(state) {
+  const dot = document.getElementById('status-dot');
+  const label = document.getElementById('status-label');
+  dot.className = 'dot';
+  if (state === 'ready')    { label.textContent = 'EN LÍNEA'; }
+  if (state === 'thinking') { dot.className = 'dot thinking'; label.textContent = 'PENSANDO'; }
+  if (state === 'speaking') { dot.className = 'dot'; label.textContent = 'HABLANDO'; }
+  if (state === 'recording'){ dot.className = 'dot off'; label.textContent = 'ESCUCHANDO'; }
+}
+
+// ── Chat ───────────────────────────────────────────────────────────────────────
+function addMsg(role, text) {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const who = role === 'user' ? '▸ CRISTIAN T.' : '▸ J.A.R.V.I.S';
+  div.innerHTML = `<div class="msg-who">${who}</div><div class="msg-text">${text}</div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function clearChat() {
+  history = [];
+  document.getElementById('chat').innerHTML = `
+    <div class="msg jarvis">
+      <div class="msg-who">▸ J.A.R.V.I.S</div>
+      <div class="msg-text">Memoria borrada. Sistema listo, señor.</div>
+    </div>`;
+}
+
+// ── Claude API ─────────────────────────────────────────────────────────────────
+async function askJarvis(userText, isVoice = false) {
+  if (!apiKey) {
+    addMsg('jarvis', 'Por favor configure su API Key primero, señor.');
+    return;
+  }
+
+  history.push({ role: 'user', content: userText });
+
+  document.getElementById('thinking').classList.add('show');
+  setStatus('thinking');
+
+  const systemPrompt = SYSTEM + (isVoice ? '\n\nEsta es una consulta de VOZ — responde muy brevemente, máximo 2 oraciones, sin markdown.' : '');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: isVoice ? 200 : 1024,
+        system: systemPrompt,
+        messages: history
+      })
+    });
+
+    const data = await res.json();
+    document.getElementById('thinking').classList.remove('show');
+
+    if (data.content?.[0]?.text) {
+      const reply = data.content[0].text;
+      history.push({ role: 'assistant', content: reply });
+      if (history.length > 40) history.splice(0, 2);
+
+      addMsg('jarvis', reply);
+      setStatus('ready');
+
+      if (ttsEnabled) speakText(reply);
+    } else {
+      throw new Error(data.error?.message || 'Error de API');
+    }
+  } catch (err) {
+    document.getElementById('thinking').classList.remove('show');
+    setStatus('ready');
+    addMsg('jarvis', `Error: ${err.message}`);
+  }
+}
+
+// ── Text Input ─────────────────────────────────────────────────────────────────
+function sendText() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg('user', text);
+  askJarvis(text, false);
+}
+
+// ── TTS (Web Speech API — gratis) ──────────────────────────────────────────────
+function speakText(text) {
+  if (!ttsEnabled || !speechSynth) return;
+  speechSynth.cancel();
+  // Limpiar markdown para TTS
+  const clean = text.replace(/[#*_`>]/g, '').replace(/\n+/g, '. ').trim();
+  const utt = new SpeechSynthesisUtterance(clean);
+  utt.lang = 'es-US';
+  utt.rate = 0.95;
+  utt.pitch = 0.85;
+  utt.volume = 1;
+
+  // Buscar voz masculina en español
+  const voices = speechSynth.getVoices();
+  const esVoice = voices.find(v => v.lang.startsWith('es') && v.name.toLowerCase().includes('male'))
+                || voices.find(v => v.lang.startsWith('es'))
+                || voices[0];
+  if (esVoice) utt.voice = esVoice;
+
+  utt.onstart = () => setStatus('speaking');
+  utt.onend = () => setStatus('ready');
+  speechSynth.speak(utt);
+}
+
+function toggleTTS() {
+  ttsEnabled = !ttsEnabled;
+  document.getElementById('tts-toggle').classList.toggle('on', ttsEnabled);
+  document.getElementById('tts-label').textContent = ttsEnabled ? 'ACTIVADA' : 'SILENCIO';
+  if (!ttsEnabled) speechSynth?.cancel();
+}
+
+// ── STT (Web Speech Recognition — gratis) ──────────────────────────────────────
+let recognition = null;
+
+function initVoice() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('voice-label').textContent = 'NO DISPONIBLE EN ESTE NAVEGADOR';
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = 'es-US';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript.trim();
+    if (transcript) {
+      addMsg('user', transcript);
+      askJarvis(transcript, true);
+    }
+    stopRecording();
+  };
+
+  recognition.onerror = (e) => {
+    console.error('STT error:', e.error);
+    stopRecording();
+    if (e.error === 'not-allowed') {
+      addMsg('jarvis', 'Acceso al micrófono denegado. Por favor permite el micrófono en tu navegador.');
+    }
+  };
+
+  recognition.onend = () => stopRecording();
+
+  voiceReady = true;
+  const btn = document.getElementById('btn-voice');
+  btn.classList.add('ready');
+  document.getElementById('voice-label').textContent = 'PRESIONA Y HABLA';
+}
+
+function toggleVoice() {
+  if (!voiceReady) {
+    if (!apiKey) {
+      addMsg('jarvis', 'Configure su API Key primero, señor.');
+    } else {
+      addMsg('jarvis', 'El reconocimiento de voz no está disponible en este navegador. Use Chrome o Safari.');
+    }
+    return;
+  }
+
+  if (!isRecording) startRecording();
+  else stopRecording();
+}
+
+function startRecording() {
+  if (!recognition) return;
+  speechSynth?.cancel();
+  isRecording = true;
+  recognition.start();
+
+  const btn = document.getElementById('btn-voice');
+  btn.classList.add('recording');
+  btn.classList.remove('ready');
+  document.getElementById('wave').classList.add('show');
+  document.getElementById('voice-label').textContent = 'ESCUCHANDO... TOCA PARA PARAR';
+  setStatus('recording');
+}
+
+function stopRecording() {
+  isRecording = false;
+  try { recognition?.stop(); } catch(e) {}
+
+  const btn = document.getElementById('btn-voice');
+  btn.classList.remove('recording');
+  btn.classList.add('ready');
+  document.getElementById('wave').classList.remove('show');
+  document.getElementById('voice-label').textContent = 'PRESIONA Y HABLA';
+  if (document.getElementById('status-label').textContent === 'ESCUCHANDO') {
+    setStatus('ready');
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+// Load voices (some browsers need this trigger)
+if (speechSynth) {
+  speechSynth.getVoices();
+  speechSynth.addEventListener('voiceschanged', () => speechSynth.getVoices());
+}
+
+document.getElementById('msg-input').focus();
+</script>
+</body>
+</html>
